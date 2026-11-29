@@ -44,6 +44,7 @@ Pilot veride bu filtre sonucu: **1273 dahil**, **775 hariç**
 | `lpa/pak.py` | pyuepak okuma adaptörü; Oodle stub'ı ve pak I/O sırasında ağ bloğu. |
 | `lpa/package.py` | Tek dosyalı `_P.pak` override üreticisi ve geri okuma doğrulaması. |
 | `lpa/cli.py` | `inspect`, `translate`, `resolve`, `build`, `apply`, `launch`, `verify`. |
+| `lpa/ui/server.py` | Yerel web paneli; sabit komut şablonları, arka plan job'ı, secret maskeleme, onay kapıları. |
 
 ### `.locres` biçimi
 
@@ -76,6 +77,18 @@ python -m venv .venv
 ve ağ erişimi geçici olarak bloke edilir; pak okuması bitince ağ geri açılır (yerel Ollama için).
 
 Groq anahtarı alma ve Ollama kurulumunun adım adım anlatımı: `docs/SETUP_PROVIDERS.md`.
+
+## Yerel web arayüzü
+
+Komutları ezberlemek istemeyen kullanıcılar için 9 adımlı sihirbaz vari bir panel var:
+
+```powershell
+.\start-ui.ps1     # veya start-ui.bat dosyasına çift tık
+```
+
+Panel `http://127.0.0.1:8765` adresinde açılır. CLI hâlâ tek doğru kaynaktır; arayüz sabit komut şablonlarıyla `lpa.cli`'ı arka planda çalıştırır. API anahtarı tarayıcıya gönderilmez, `.env` sunucu tarafında okunur ve loglarda maskelenir. `apply`/`launch`/`rollback` için onay kutusu ve `APPROVE` yazısı gerekir; oyun dosyalarına açık onay olmadan dokunulmaz.
+
+Ayrıntılar: `docs/UI_QUICKSTART.md`.
 
 ## Kullanım
 
@@ -121,6 +134,7 @@ komut `REDDİLDİ` mesajı verir ve **hiçbir dizin/dosya oluşturmaz**.
 - `tests/smoke_pipeline.py`: kapsam + referans + slot çakışma kapısı + placeholder negatif testi
   + binary doğrulama. Gerçek çeviri kullanmaz, ağa çıkmaz, oyuna yazmaz.
 - `tests/test_provider_once.py`: Groq/Ollama için tek isteklik bağlantı testi; anahtar yazdırmaz.
+- `tests/test_ui.py`: yerel panelin onay kapısı, secret maskeleme, rollback sınırı ve job yürütme testleri; oyuna dokunmaz, ağa çıkmaz.
 - `tests/report_conflicts.py`, `tests/analyze_shared.py`: paylaşımlı slot çakışmalarını raporlar.
 - `tests/extract_expected.py`: `verify --expected-locres` için pak'tan tek dosya çıkarır.
 

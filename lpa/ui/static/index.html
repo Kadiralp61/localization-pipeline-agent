@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LPA · Yerel Çeviri Paneli</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <h1>LPA · Yerel Çeviri Paneli</h1>
+      <p class="sub">Unreal UI ve diyalog altyazıları için Türkçe override hattı</p>
+    </div>
+    <div id="configBadge" class="badge">yükleniyor…</div>
+  </header>
+
+  <nav class="steps" id="stepNav">
+    <button type="button" data-step="1" class="active">1 · Kurulum</button>
+    <button type="button" data-step="2">2 · İncele</button>
+    <button type="button" data-step="3">3 · Çeviri</button>
+    <button type="button" data-step="4">4 · Çakışma</button>
+    <button type="button" data-step="5">5 · Paketle</button>
+    <button type="button" data-step="6">6 · Uygula</button>
+    <button type="button" data-step="7">7 · Geçmiş</button>
+  </nav>
+
+  <main>
+    <section class="panel active" data-step="1">
+      <h2>1 · Kurulum</h2>
+      <p class="hint">Pak yolunu ve provider'ı seç. Ayarlar bu tarayıcıda saklanır; API anahtarı asla buraya girilmez.</p>
+      <div class="grid">
+        <label>Oyun pakı
+          <input id="pakPath" type="text" spellcheck="false">
+        </label>
+        <label>Locale
+          <input id="locale" type="text" value="en" spellcheck="false">
+        </label>
+        <label>Locres adı
+          <input id="locresName" type="text" value="Game.locres" spellcheck="false">
+        </label>
+        <label>Referans locale (varsa)
+          <input id="refLocale" type="text" value="tr" spellcheck="false">
+        </label>
+        <label>Provider
+          <select id="provider">
+            <option value="groq">Groq (ücretsiz, metin dışarı gider)</option>
+            <option value="ollama">Ollama (tamamen yerel)</option>
+          </select>
+        </label>
+        <label>Oyun Paks dizini (isteğe bağlı)
+          <input id="destDir" type="text" spellcheck="false">
+        </label>
+        <label>Oyun çalıştırılabilir dosyası (isteğe bağlı)
+          <input id="exePath" type="text" spellcheck="false">
+        </label>
+      </div>
+      <div class="actions">
+        <button type="button" id="btnSaveSetup" class="primary">Ayarları kaydet ve devam et</button>
+      </div>
+    </section>
+
+    <section class="panel" data-step="2">
+      <h2>2 · İnceleme / kapsam</h2>
+      <p class="hint">Pak içindeki locres okunur; kapsam dışı metinler ayıklanır ve <code>strings.jsonl</code> oluşur.</p>
+      <div class="notebox">Pilot beklenti: 1273 dahil · 775 hariç · 1110 referans dolu · 163 eksik.</div>
+      <div class="actions">
+        <button type="button" id="btnInspect" class="primary">İncelemeyi başlat</button>
+        <button type="button" data-next="3">Çeviriye geç →</button>
+      </div>
+    </section>
+
+    <section class="panel" data-step="3">
+      <h2>3 · Çeviri</h2>
+      <p class="warn">Çeviriler makine üretimi. Groq seçilirse metinler dışarı gönderilir; Ollama seçilirse hiçbir şey makineden çıkmaz. Yarıda kesilirse aynı düğme kaldığın yerden devam eder.</p>
+      <div class="actions">
+        <button type="button" id="btnTranslate" class="primary">Çeviriyi başlat</button>
+        <button type="button" data-next="4">Çakışmalara geç →</button>
+      </div>
+    </section>
+
+    <section class="panel" data-step="4">
+      <h2>4 · Çakışmalar</h2>
+      <p class="hint">Aynı string slotuna farklı çeviri gelirse çoğunluk kararı uygulanır. Karar log'unu oku, gerekirse JSONL'u elle düzenle.</p>
+      <div class="actions">
+        <button type="button" id="btnResolve" class="primary">Çakışmaları çöz</button>
+      </div>
+      <label>Karar logu
+        <textarea id="resolveLog" rows="7" readonly spellcheck="false"></textarea>
+      </label>
+      <label>Çözülmüş JSONL (düzenlenebilir)
+        <textarea id="resolvedJson" rows="9" spellcheck="false"></textarea>
+      </label>
+      <div class="actions">
+        <button type="button" id="btnSaveResolved">JSONL'i kaydet</button>
+        <button type="button" data-next="5">Paketlemeye geç →</button>
+      </div>
+    </section>
+
+    <section class="panel" data-step="5">
+      <h2>5 · Doğrulama &amp; paketleme</h2>
+      <p class="hint">Orijinal locres çıkarılır, çeviriler doğrulama kapılarından geçer, tek dosyalık <code>ZZZ_LPA_TR_P.pak</code> üretilip geri okunur.</p>
+      <div class="actions">
+        <button type="button" id="btnLocate">Pak içi locres yolunu bul</button>
+      </div>
+      <label>Pak içi yol
+        <input id="internalPath" type="text" readonly spellcheck="false">
+      </label>
+      <div class="actions">
+        <button type="button" id="btnPackage" class="primary">Paketi oluştur ve doğrula</button>
+        <button type="button" data-next="6">Uygulamaya geç →</button>
+      </div>
+    </section>
+
+    <section class="panel" data-step="6">
+      <h2>6 · Uygula / başlat / geri al</h2>
+      <p class="warn">Bu adım tamamen isteğe bağlı. Oyun dosyalarına yalnızca sen açık onay verirsen dokunulur. Onay kutusunu işaretle ve <code>APPROVE</code> yaz.</p>
+
+      <div class="card">
+        <h3>Paketi uygula</h3>
+        <p>Hedef: <code id="applyTarget">—</code></p>
+        <label class="check"><input type="checkbox" id="approveApply"> Paketin <code>~mods</code> içine kopyalanmasını onaylıyorum</label>
+        <label>Onay metni<input id="confirmApply" type="text" placeholder="APPROVE" spellcheck="false"></label>
+        <button type="button" id="btnApply" disabled>Paketi ~mods'a kopyala</button>
+      </div>
+
+      <div class="card">
+        <h3>Oyunu başlat</h3>
+        <p>Çalıştırılabilir: <code id="launchTarget">—</code></p>
+        <label class="check"><input type="checkbox" id="approveLaunch"> Oyunu başlatmayı onaylıyorum</label>
+        <label>Onay metni<input id="confirmLaunch" type="text" placeholder="APPROVE" spellcheck="false"></label>
+        <button type="button" id="btnLaunch" disabled>Oyunu başlat</button>
+      </div>
+
+      <div class="card danger">
+        <h3>Geri al</h3>
+        <p><code>~mods\ZZZ_LPA_TR_P.pak</code> silinir, varsa <code>.bak</code> geri kopyalanır.</p>
+        <label class="check"><input type="checkbox" id="approveRollback"> Override'ı silmeyi onaylıyorum</label>
+        <label>Onay metni<input id="confirmRollback" type="text" placeholder="APPROVE" spellcheck="false"></label>
+        <button type="button" id="btnRollback" disabled>Override'ı geri al</button>
+      </div>
+
+      <div class="actions">
+        <button type="button" data-next="7">Geçmişe geç →</button>
+      </div>
+    </section>
+
+    <section class="panel" data-step="7">
+      <h2>7 · Geçmiş ve dosyalar</h2>
+      <div class="actions">
+        <button type="button" id="btnRefreshFiles">Listeyi yenile</button>
+      </div>
+      <table id="fileTable">
+        <thead><tr><th>Dosya</th><th>Boyut</th><th>Değişiklik</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <h3>Son işler</h3>
+      <ul id="historyList"></ul>
+      <div class="notebox">Çıktılar <code>work/ui</code> altındadır; repoya girmez. Oyun dizinini değiştirmek için adım 6'yı kullan.</div>
+    </section>
+  </main>
+
+  <aside class="jobpanel">
+    <div class="jobhead">
+      <strong id="jobTitle">İş: yok</strong>
+      <span id="jobStatus" class="badge idle">—</span>
+    </div>
+    <pre id="jobLog">Henüz iş başlatılmadı.</pre>
+    <div class="actions">
+      <button type="button" id="btnCancelJob" disabled>İptal et</button>
+      <button type="button" id="btnClearJob">Temizle</button>
+    </div>
+  </aside>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,342 @@
+(function () {
+  "use strict";
+
+  const $ = (id) => document.getElementById(id);
+
+  const DEFAULTS = {
+    pakPath: "C:\\Program Files (x86)\\Steam\\steamapps\\common\\EscapeTheBackrooms\\EscapeTheBackrooms\\Content\\Paks\\EscapeTheBackrooms-WindowsNoEditor.pak",
+    locale: "en",
+    locresName: "Game.locres",
+    refLocale: "tr",
+    provider: "groq",
+    destDir: "C:\\Program Files (x86)\\Steam\\steamapps\\common\\EscapeTheBackrooms\\EscapeTheBackrooms\\Content\\Paks",
+    exePath: "C:\\Program Files (x86)\\Steam\\steamapps\\common\\EscapeTheBackrooms\\EscapeTheBackrooms\\Binaries\\Win64\\Backrooms-Win64-Shipping.exe",
+  };
+
+  const ACTION_IDS = [
+    "btnInspect", "btnTranslate", "btnResolve", "btnLocate", "btnPackage",
+    "btnApply", "btnLaunch", "btnRollback",
+  ];
+
+  const state = { config: null, pollTimer: null, busy: false };
+
+  function loadSetup() {
+    let saved = {};
+    try {
+      saved = JSON.parse(localStorage.getItem("lpa.setup") || "{}");
+    } catch (_) {
+      saved = {};
+    }
+    const values = Object.assign({}, DEFAULTS, saved);
+    Object.keys(values).forEach((id) => {
+      const el = $(id);
+      if (el && values[id] !== undefined) el.value = values[id];
+    });
+  }
+
+  function setup() {
+    return {
+      pak: $("pakPath").value.trim(),
+      locale: $("locale").value.trim(),
+      name: $("locresName").value.trim(),
+      reference_locale: $("refLocale").value.trim(),
+      provider: $("provider").value,
+      dest_dir: $("destDir").value.trim(),
+      exe: $("exePath").value.trim(),
+    };
+  }
+
+  function saveSetup() {
+    const values = {};
+    Object.keys(DEFAULTS).forEach((id) => { values[id] = $(id).value; });
+    localStorage.setItem("lpa.setup", JSON.stringify(values));
+    updateTargets();
+  }
+
+  async function api(path, options) {
+    const opts = Object.assign({ headers: { "Content-Type": "application/json" } }, options || {});
+    const response = await fetch(path, opts);
+    let body;
+    try { body = await response.json(); } catch (_) { body = {}; }
+    if (!response.ok) throw new Error(body.detail || ("HTTP " + response.status));
+    return body;
+  }
+
+  function post(path, payload) {
+    return api(path, { method: "POST", body: JSON.stringify(payload || {}) });
+  }
+
+  async function plainText(name) {
+    const response = await fetch("/api/text?name=" + encodeURIComponent(name));
+    if (!response.ok) throw new Error("Dosya okunamadı: " + name);
+    return response.text();
+  }
+
+  function setStatus(text, cls) {
+    const el = $("jobStatus");
+    el.textContent = text;
+    el.className = "badge " + (cls || "idle");
+  }
+
+  function showMessage(title, text, cls) {
+    $("jobTitle").textContent = title;
+    setStatus(cls || "idle");
+    $("jobLog").textContent = text;
+  }
+
+  function showError(message) {
+    showMessage("İş: hata", "HATA: " + message, "failed");
+  }
+
+  function renderJob(job) {
+    $("jobTitle").textContent = "İş: " + (job.kind || "yok") + " · " + job.status;
+    setStatus(job.status || "idle", job.status);
+    $("jobLog").textContent = (job.lines || []).join("\n") || "Çıktı yok.";
+    $("btnCancelJob").disabled = !(job.status === "running" || job.status === "queued");
+  }
+
+  function setBusy(busy) {
+    state.busy = busy;
+    ACTION_IDS.forEach((id) => { if ($(id)) $(id).disabled = busy; });
+    if (!busy) refreshApprovalButtons();
+  }
+
+  function stopPolling() {
+    if (state.pollTimer) {
+      clearInterval(state.pollTimer);
+      state.pollTimer = null;
+    }
+  }
+
+  function pollJob() {
+    api("/api/jobs/current")
+      .then((job) => {
+        renderJob(job);
+        if (job.status === "running" || job.status === "queued") return;
+        stopPolling();
+        setBusy(false);
+        if (job.kind === "resolve" && job.status === "done") loadTexts();
+        if (job.kind === "build_verify" && job.status === "done") refreshFiles();
+      })
+      .catch((err) => {
+        stopPolling();
+        setBusy(false);
+        showError(err.message);
+      });
+  }
+
+  function startPolling() {
+    stopPolling();
+    state.pollTimer = setInterval(pollJob, 600);
+    pollJob();
+  }
+
+  function runJob(kind, extra) {
+    const payload = Object.assign({ kind: kind }, setup(), extra || {});
+    setBusy(true);
+    showMessage("İş: " + kind + " · başlatılıyor", "Başlatılıyor…", "running");
+    post("/api/jobs", payload)
+      .then(() => startPolling())
+      .catch((err) => {
+        setBusy(false);
+        showError(err.message);
+      });
+  }
+
+  async function loadTexts() {
+    try {
+      $("resolveLog").value = await plainText("resolve.log");
+      $("resolvedJson").value = await plainText("tr.resolved.jsonl");
+    } catch (err) {
+      showError(err.message);
+    }
+  }
+
+  async function refreshFiles() {
+    try {
+      const rows = await api("/api/files");
+      const body = document.querySelector("#fileTable tbody");
+      body.innerHTML = "";
+      rows.forEach((row) => {
+        const tr = document.createElement("tr");
+        [row.name, row.size + " B", row.modified].forEach((value) => {
+          const td = document.createElement("td");
+          td.textContent = value;
+          tr.appendChild(td);
+        });
+        body.appendChild(tr);
+      });
+    } catch (err) {
+      showError(err.message);
+    }
+  }
+
+  async function refreshHistory() {
+    try {
+      const rows = await api("/api/jobs/history");
+      const list = $("historyList");
+      list.innerHTML = "";
+      if (!rows.length) {
+        const li = document.createElement("li");
+        li.textContent = "Henüz iş yok.";
+        list.appendChild(li);
+      }
+      rows.forEach((job) => {
+        const li = document.createElement("li");
+        li.textContent = job.kind + " · " + job.status + " · " + new Date(job.started * 1000).toLocaleString();
+        list.appendChild(li);
+      });
+    } catch (err) {
+      showError(err.message);
+    }
+  }
+
+  function showStep(number) {
+    document.querySelectorAll(".panel").forEach((panel) => {
+      panel.classList.toggle("active", Number(panel.dataset.step) === number);
+    });
+    document.querySelectorAll("#stepNav button").forEach((button) => {
+      button.classList.toggle("active", Number(button.dataset.step) === number);
+    });
+    if (number === 4) loadTexts();
+    if (number === 7) { refreshFiles(); refreshHistory(); }
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function updateTargets() {
+    const dest = $("destDir").value.trim();
+    $("applyTarget").textContent = dest ? dest + "\\~mods\\ZZZ_LPA_TR_P.pak" : "—";
+    $("launchTarget").textContent = $("exePath").value.trim() || "—";
+  }
+
+  function refreshApprovalButtons() {
+    const pairs = [
+      ["btnApply", "approveApply", "confirmApply"],
+      ["btnLaunch", "approveLaunch", "confirmLaunch"],
+      ["btnRollback", "approveRollback", "confirmRollback"],
+    ];
+    pairs.forEach(([btn, check, confirm]) => {
+      const ready = $(check).checked && $(confirm).value.trim() === "APPROVE";
+      $(btn).disabled = state.busy || !ready;
+    });
+  }
+
+  function overridePakPath() {
+    const work = state.config ? state.config.work_dir : "";
+    return work.replace(/[\\/]+$/, "") + "\\ZZZ_LPA_TR_P.pak";
+  }
+
+  function wire() {
+    document.querySelectorAll("#stepNav button").forEach((button) => {
+      button.addEventListener("click", () => showStep(Number(button.dataset.step)));
+    });
+    document.querySelectorAll("[data-next]").forEach((button) => {
+      button.addEventListener("click", () => showStep(Number(button.dataset.next)));
+    });
+
+    $("btnSaveSetup").addEventListener("click", () => { saveSetup(); showStep(2); });
+    $("btnInspect").addEventListener("click", () => runJob("inspect"));
+    $("btnTranslate").addEventListener("click", () => runJob("translate"));
+    $("btnResolve").addEventListener("click", () => runJob("resolve"));
+    $("btnPackage").addEventListener("click", () => {
+      const internal = $("internalPath").value.trim();
+      if (!internal) { showError("Önce pak içi locres yolunu bulun."); return; }
+      runJob("build_verify", { internal_path: internal });
+    });
+
+    $("btnLocate").addEventListener("click", () => {
+      setBusy(true);
+      post("/api/locate", setup())
+        .then((data) => {
+          $("internalPath").value = data.internal_path;
+          setBusy(false);
+          showMessage("Yol bulundu", data.internal_path, "done");
+        })
+        .catch((err) => { setBusy(false); showError(err.message); });
+    });
+
+    $("btnSaveResolved").addEventListener("click", () => {
+      post("/api/text", { name: "tr.resolved.jsonl", content: $("resolvedJson").value })
+        .then(() => showMessage("JSONL kaydedildi", "tr.resolved.jsonl güncellendi.", "done"))
+        .catch((err) => showError(err.message));
+    });
+
+    $("btnApply").addEventListener("click", () => {
+      runJob("apply", {
+        pak: overridePakPath(),
+        dest_dir: $("destDir").value.trim(),
+        approved: true,
+        confirm: "APPROVE",
+      });
+    });
+
+    $("btnLaunch").addEventListener("click", () => {
+      runJob("launch", { approved: true, confirm: "APPROVE" });
+    });
+
+    $("btnRollback").addEventListener("click", () => {
+      setBusy(true);
+      post("/api/rollback", {
+        dest_dir: $("destDir").value.trim(),
+        approved: true,
+        confirm: "APPROVE",
+      })
+        .then((data) => {
+          setBusy(false);
+          showMessage("Geri alma tamamlandı", data.lines.join("\n"), "done");
+          refreshFiles();
+        })
+        .catch((err) => { setBusy(false); showError(err.message); });
+    });
+
+    $("btnCancelJob").addEventListener("click", () => {
+      post("/api/jobs/cancel", {})
+        .then(() => pollJob())
+        .catch((err) => showError(err.message));
+    });
+
+    $("btnClearJob").addEventListener("click", () => {
+      post("/api/jobs/clear", {})
+        .then(() => {
+          showMessage("İş: yok", "Temizlendi.", "idle");
+          $("btnCancelJob").disabled = true;
+          refreshHistory();
+        })
+        .catch((err) => showError(err.message));
+    });
+
+    $("btnRefreshFiles").addEventListener("click", () => { refreshFiles(); refreshHistory(); });
+
+    ["approveApply", "approveLaunch", "approveRollback", "confirmApply", "confirmLaunch", "confirmRollback"].forEach((id) => {
+      $(id).addEventListener("input", refreshApprovalButtons);
+      $(id).addEventListener("change", refreshApprovalButtons);
+    });
+
+    ["destDir", "exePath"].forEach((id) => {
+      $(id).addEventListener("input", updateTargets);
+    });
+  }
+
+  async function init() {
+    loadSetup();
+    wire();
+    updateTargets();
+    refreshApprovalButtons();
+    try {
+      state.config = await api("/api/config");
+      if (!localStorage.getItem("lpa.setup") && !state.config.groq_ready) {
+        $("provider").value = "ollama";
+        saveSetup();
+      }
+      $("configBadge").textContent = state.config.groq_ready
+        ? "Groq hazır · yerel: " + state.config.ollama_model
+        : "Groq anahtarı yok · yerel önerilir";
+    } catch (err) {
+      $("configBadge").textContent = "Yapılandırma okunamadı";
+    }
+    refreshFiles();
+    refreshHistory();
+  }
+
+  document.addEventListener("DOMContentLoaded", init);
+})();

@@ -1,2 +1,4 @@
-# Yalnızca izole sanal ortamda kurun. Diğer tüm modüller Python standart kütüphanesidir.
+# Yalnızca izole sanal ortamda kurun.
 pyuepak==0.2.8
+fastapi==0.165.0
+uvicorn==0.55.0
