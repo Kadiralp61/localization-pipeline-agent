@@ -22,7 +22,7 @@ Panel yalnızca yerel makinede dinler; uzak erişim yoktur.
 
 ## Dosya yollarını nereden bulurum?
 
-Adım 1'deki **Steam'den otomatik bul** kartı, Steam'de kurulu **tüm oyunları** tarar; Backrooms'a özel bir sabit kod yoktur:
+Adım 1'deki **Steam'den otomatik bul** kartı, Steam'de kurulu oyunları tarar:
 
 1. `Steam oyunu` listesinden oyunu seç.
 2. `Pak adaylarını getir` → çıkan listeden ilgili `.pak` dosyasına **Kullan** de.
@@ -53,15 +53,6 @@ Steam dışı bir dağıtıcı kullanıyorsan yukarıdaki alanları elle girmen 
 | 7 · Geçmiş | `work/ui` dosyaları ve son işler listelenir. |
 
 Tüm çıktılar `work/ui` klasöründedir ve `.gitignore` tarafından dışlanır. Oyun dosyalarına yalnızca adım 6'da açık onay verilirse dokunulur.
-
-## Backrooms varsayılanları
-
-Panel ilk açılışta şunları doldurur:
-
-- Pak: `...\EscapeTheBackrooms-WindowsNoEditor.pak`
-- Locale / referans: `en` / `tr`
-- Beklenen kapsam: 1273 dahil, 775 hariç, 163 eksik çeviri
-- Pak içi yol örnek: `EscapeTheBackrooms/Content/Localization/Game/en/Game.locres`
 
 ## Güvenlik notları
 

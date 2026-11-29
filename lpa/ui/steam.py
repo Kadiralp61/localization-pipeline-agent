@@ -1,7 +1,7 @@
 """Salt-okunur Steam kurulum tespiti.
 
-Backrooms'a özel bir oyun kimliği veya klasör adı yoktur: Steam kütüphaneleri
-ve appmanifest dosyaları taranır, adaylar kullanıcıya sunulur. Hiçbir yazma
+Oyun kimliği veya klasör adı sabit kodlanmaz: Steam kütüphaneleri ve
+appmanifest dosyaları taranır, adaylar kullanıcıya sunulur. Hiçbir yazma
 işlemi yapılmaz.
 """
 

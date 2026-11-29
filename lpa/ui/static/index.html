@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>LPA · Yerel Çeviri Paneli</title>
-  <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="/static/style.css?v=2">
 </head>
 <body>
   <header class="topbar">
@@ -65,15 +65,14 @@
 
       <div class="card">
         <h3>Steam'den otomatik bul</h3>
-        <p class="hint">Bu liste Backrooms'a özel değil; Steam'de kurulu tüm oyunları tarar. Adaylar gösterilir, sen <b>Kullan</b> dersin — hiçbir alan sessizce değişmez.</p>
         <label>Steam oyunu
           <select id="steamGame"><option value="">Oyun seç…</option></select>
         </label>
         <div class="actions">
-          <button type="button" id="btnSteamPaks">Pak adaylarını getir</button>
-          <button type="button" id="btnSteamPaksDir">Paks klasörünü kullan</button>
-          <button type="button" id="btnSteamExe">Exe adaylarını getir</button>
-          <button type="button" id="btnSteamRefresh">Listeyi yenile</button>
+          <button type="button" id="btnSteamPaks" disabled>Pak adaylarını getir</button>
+          <button type="button" id="btnSteamPaksDir" disabled>Paks klasörünü kullan</button>
+          <button type="button" id="btnSteamExe" disabled>Exe adaylarını getir</button>
+          <button type="button" id="btnSteamRefresh" disabled>Listeyi yenile</button>
         </div>
         <div id="candidateBox" class="candidate-box" hidden>
           <strong id="candidateTitle">Adaylar</strong>
@@ -199,6 +198,6 @@
     </div>
   </aside>
 
-  <script src="/static/app.js"></script>
+  <script src="/static/app.js?v=2"></script>
 </body>
 </html>

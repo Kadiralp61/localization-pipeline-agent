@@ -80,7 +80,7 @@ class SteamDetectTests(unittest.TestCase):
 
     def test_module_source_has_no_game_specific_constants(self):
         source = (Path(steam.__file__)).read_text(encoding="utf-8")
-        self.assertNotIn("EscapeTheBackrooms", source)
+        self.assertNotIn("Backrooms", source)
         self.assertNotIn("1943950", source)
 
 

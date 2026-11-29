@@ -4,13 +4,13 @@
   const $ = (id) => document.getElementById(id);
 
   const DEFAULTS = {
-    pakPath: "C:\\Program Files (x86)\\Steam\\steamapps\\common\\EscapeTheBackrooms\\EscapeTheBackrooms\\Content\\Paks\\EscapeTheBackrooms-WindowsNoEditor.pak",
+    pakPath: "",
     locale: "en",
     locresName: "Game.locres",
     refLocale: "tr",
     provider: "groq",
-    destDir: "C:\\Program Files (x86)\\Steam\\steamapps\\common\\EscapeTheBackrooms\\EscapeTheBackrooms\\Content\\Paks",
-    exePath: "C:\\Program Files (x86)\\Steam\\steamapps\\common\\EscapeTheBackrooms\\EscapeTheBackrooms\\Binaries\\Win64\\Backrooms-Win64-Shipping.exe",
+    destDir: "",
+    exePath: "",
   };
 
   const ACTION_IDS = [
@@ -18,14 +18,30 @@
     "btnApply", "btnLaunch", "btnRollback",
   ];
 
-  const state = { config: null, pollTimer: null, busy: false, steamGames: [] };
+  const SETUP_KEY = "lpa.setup";
+  const SETUP_VERSION = "2";
+
+  const state = {
+    config: null,
+    pollTimer: null,
+    busy: false,
+    steamGames: [],
+    steamLoading: false,
+  };
 
   function loadSetup() {
     let saved = {};
     try {
-      saved = JSON.parse(localStorage.getItem("lpa.setup") || "{}");
+      saved = JSON.parse(localStorage.getItem(SETUP_KEY) || "{}");
     } catch (_) {
       saved = {};
+    }
+    if (saved.__v !== SETUP_VERSION) {
+      saved.pakPath = "";
+      saved.destDir = "";
+      saved.exePath = "";
+      saved.__v = SETUP_VERSION;
+      localStorage.setItem(SETUP_KEY, JSON.stringify(saved));
     }
     const values = Object.assign({}, DEFAULTS, saved);
     Object.keys(values).forEach((id) => {
@@ -47,18 +63,29 @@
   }
 
   function saveSetup() {
-    const values = {};
+    const values = { __v: SETUP_VERSION };
     Object.keys(DEFAULTS).forEach((id) => { values[id] = $(id).value; });
-    localStorage.setItem("lpa.setup", JSON.stringify(values));
+    localStorage.setItem(SETUP_KEY, JSON.stringify(values));
     updateTargets();
+    updateSteamButtons();
   }
 
   async function api(path, options) {
     const opts = Object.assign({ headers: { "Content-Type": "application/json" } }, options || {});
-    const response = await fetch(path, opts);
+    let response;
+    try {
+      response = await fetch(path, opts);
+    } catch (err) {
+      console.error("[LPA] " + (opts.method || "GET") + " " + path + " — ağ hatası", err);
+      throw err;
+    }
     let body;
     try { body = await response.json(); } catch (_) { body = {}; }
-    if (!response.ok) throw new Error(body.detail || ("HTTP " + response.status));
+    if (!response.ok) {
+      console.error("[LPA] " + (opts.method || "GET") + " " + path +
+        " — HTTP " + response.status + " " + JSON.stringify(body));
+      throw new Error(body.detail || ("HTTP " + response.status));
+    }
     return body;
   }
 
@@ -81,7 +108,20 @@
     return state.steamGames.find((game) => game.appid === appid) || null;
   }
 
+  function updateSteamButtons() {
+    const loading = state.steamLoading;
+    const selected = !!selectedSteamGame();
+    const hasPak = !!$("pakPath").value.trim();
+    $("btnSteamPaks").disabled = loading || !selected;
+    $("btnSteamExe").disabled = loading || !selected;
+    $("btnSteamPaksDir").disabled = loading || !hasPak;
+    $("btnSteamRefresh").disabled = loading;
+  }
+
   async function loadSteamGames(refresh) {
+    const previous = $("steamGame").value;
+    state.steamLoading = true;
+    updateSteamButtons();
     const url = "/api/detect/steam/games" + (refresh ? "?refresh=1" : "");
     try {
       const data = await api(url);
@@ -98,6 +138,8 @@
         option.textContent = game.name;
         select.appendChild(option);
       });
+      const stillPresent = Array.from(select.options).some((option) => option.value === previous);
+      if (previous && stillPresent) select.value = previous;
       setSteamStatus(
         data.steam_root
           ? state.steamGames.length + " Steam oyunu bulundu: " + data.steam_root
@@ -105,6 +147,9 @@
       );
     } catch (err) {
       setSteamStatus("Steam taraması başarısız: " + err.message);
+    } finally {
+      state.steamLoading = false;
+      updateSteamButtons();
     }
   }
 
@@ -339,7 +384,11 @@
     $("btnSteamExe").addEventListener("click", () => fetchSteamCandidates("exe"));
     $("btnSteamPaksDir").addEventListener("click", usePakDirectory);
     $("btnSteamRefresh").addEventListener("click", () => loadSteamGames(true));
-    $("steamGame").addEventListener("change", () => { $("candidateBox").hidden = true; });
+    $("steamGame").addEventListener("change", () => {
+      $("candidateBox").hidden = true;
+      updateSteamButtons();
+    });
+    $("pakPath").addEventListener("input", updateSteamButtons);
     $("btnInspect").addEventListener("click", () => runJob("inspect"));
     $("btnTranslate").addEventListener("click", () => runJob("translate"));
     $("btnResolve").addEventListener("click", () => runJob("resolve"));
