@@ -87,7 +87,7 @@ Komutları ezberlemek istemeyen kullanıcılar için 9 adımlı sihirbaz vari bi
 .\start-ui.ps1     # veya start-ui.bat dosyasına çift tık
 ```
 
-Panel `http://127.0.0.1:8765` adresinde açılır. CLI hâlâ tek doğru kaynaktır; arayüz sabit komut şablonlarıyla `lpa.cli`'ı arka planda çalıştırır. API anahtarı tarayıcıya gönderilmez, `.env` sunucu tarafında okunur ve loglarda maskelenir. `apply`/`launch`/`rollback` için onay kutusu ve `APPROVE` yazısı gerekir; oyun dosyalarına açık onay olmadan dokunulmaz.
+Panel `http://127.0.0.1:8765` adresinde açılır. Sunucu ayrı, gizli bir süreçte çalışır; açılış penceresini kapatmak paneli kapatmaz. Durdurmak için `.\stop-ui.ps1` veya `stop-ui.bat` kullan. CLI hâlâ tek doğru kaynaktır; arayüz sabit komut şablonlarıyla `lpa.cli`'ı arka planda çalıştırır. API anahtarı tarayıcıya gönderilmez, `.env` sunucu tarafında okunur ve loglarda maskelenir. `apply`/`launch`/`rollback` için onay kutusu ve `APPROVE` yazısı gerekir; oyun dosyalarına açık onay olmadan dokunulmaz.
 
 Ayrıntılar: `docs/UI_QUICKSTART.md`.
 

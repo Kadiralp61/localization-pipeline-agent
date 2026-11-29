@@ -12,11 +12,13 @@ Repo kökünde:
 
 veya `start-ui.bat` dosyasına çift tıkla. Script ortamı bulur, sunucuyu `127.0.0.1:8765` üzerinde açar ve varsayılan tarayıcıda paneli başlatır.
 
-Sunucuyu kapatmak için PowerShell'de:
+Sunucu ayrı, gizli bir süreçte çalışır; açılış penceresini kapatmak paneli kapatmaz. Durdurmak için:
 
 ```powershell
-Stop-Process -Id <gösterilen-PID>
+.\stop-ui.ps1
 ```
+
+veya `stop-ui.bat` dosyasına çift tıkla.
 
 Panel yalnızca yerel makinede dinler; uzak erişim yoktur.
 
@@ -64,7 +66,8 @@ Tüm çıktılar `work/ui` klasöründedir ve `.gitignore` tarafından dışlan�
 
 ## Sorun giderme
 
-- **Port dolu:** Başka bir uvicorn açıksa kapat veya portu değiştirip launcher'daki `--port` değerini güncelle.
+- **`502` / "Sunucu kapalı":** Sunucu kapanmıştır. `start-ui.bat` dosyasını yeniden çalıştır; panel bağlantıyı kendiliğinden yeniden dener, gerekirse sekmeyi `Ctrl+F5` ile yenile.
+- **Port dolu:** Başka bir uvicorn açıksa `stop-ui.bat` ile kapat veya portu değiştirip launcher'daki `--port` değerini güncelle.
 - **`pyuepak kurulu değil`:** İzole ortamı kur: `python -m venv .venv` ardından `.venv\Scripts\python.exe -m pip install -r requirements.txt`.
 - **Groq anahtarı yok:** Panel üstünde uyarı görünür; provider olarak `Ollama` seç.
 - **`locres yolu bulunamadı`:** Pakın doğru oyun pakı olduğundan ve klasik `.pak` içerdiğinden emin ol.

@@ -19,11 +19,13 @@
   ];
 
   const SETUP_KEY = "lpa.setup";
-  const SETUP_VERSION = "2";
+  const SETUP_VERSION = "3";
 
   const state = {
     config: null,
     pollTimer: null,
+    offlineTimer: null,
+    offline: false,
     busy: false,
     steamGames: [],
     steamLoading: false,
@@ -70,6 +72,35 @@
     updateSteamButtons();
   }
 
+  function setBadgeOnline(config) {
+    state.config = config;
+    $("configBadge").textContent = config.groq_ready
+      ? "Groq hazır · yerel: " + config.ollama_model
+      : "Groq anahtarı yok · yerel önerilir";
+  }
+
+  function markOffline() {
+    if (state.offline) return;
+    state.offline = true;
+    $("configBadge").textContent = "Sunucu kapalı";
+    if (!state.offlineTimer) {
+      state.offlineTimer = setInterval(async () => {
+        try {
+          const config = await api("/api/config");
+          state.offline = false;
+          clearInterval(state.offlineTimer);
+          state.offlineTimer = null;
+          setBadgeOnline(config);
+          loadSteamGames(false);
+          refreshFiles();
+          refreshHistory();
+        } catch (_) {
+          // Sunucu geri gelene kadar sessizce bekle.
+        }
+      }, 4000);
+    }
+  }
+
   async function api(path, options) {
     const opts = Object.assign({ headers: { "Content-Type": "application/json" } }, options || {});
     let response;
@@ -77,6 +108,7 @@
       response = await fetch(path, opts);
     } catch (err) {
       console.error("[LPA] " + (opts.method || "GET") + " " + path + " — ağ hatası", err);
+      markOffline();
       throw err;
     }
     let body;
@@ -84,6 +116,10 @@
     if (!response.ok) {
       console.error("[LPA] " + (opts.method || "GET") + " " + path +
         " — HTTP " + response.status + " " + JSON.stringify(body));
+      if (response.status === 502) {
+        markOffline();
+        throw new Error("Sunucu kapalı");
+      }
       throw new Error(body.detail || ("HTTP " + response.status));
     }
     return body;
@@ -477,16 +513,14 @@
     updateTargets();
     refreshApprovalButtons();
     try {
-      state.config = await api("/api/config");
-      if (!localStorage.getItem("lpa.setup") && !state.config.groq_ready) {
+      const config = await api("/api/config");
+      if (!localStorage.getItem("lpa.setup") && !config.groq_ready) {
         $("provider").value = "ollama";
         saveSetup();
       }
-      $("configBadge").textContent = state.config.groq_ready
-        ? "Groq hazır · yerel: " + state.config.ollama_model
-        : "Groq anahtarı yok · yerel önerilir";
+      setBadgeOnline(config);
     } catch (err) {
-      $("configBadge").textContent = "Yapılandırma okunamadı";
+      markOffline();
     }
     await loadSteamGames(false);
     refreshFiles();
