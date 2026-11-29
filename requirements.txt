@@ -1,0 +1,2 @@
+# Yalnızca izole sanal ortamda kurun. Diğer tüm modüller Python standart kütüphanesidir.
+pyuepak==0.2.8

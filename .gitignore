@@ -1,0 +1,25 @@
+# Sırlar
+.env
+.env.*
+!.env.example
+
+# Oyun verisi ve çıktılar
+*.pak
+*.locres
+*.locmeta
+*.utoc
+*.ucas
+*.jsonl
+*.bak
+
+# Yerel çalışma alanları
+work/
+tmp/
+extracted/
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
