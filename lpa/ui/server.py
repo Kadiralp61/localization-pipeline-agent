@@ -27,6 +27,13 @@ from fastapi.responses import FileResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 
 from ..translate import load_dotenv
+from .steam import (
+    clear_games_cache,
+    find_exe_candidates,
+    find_pak_candidates,
+    installed_games_cached,
+    steam_root,
+)
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 STATIC_DIR = Path(__file__).resolve().parent / "static"
@@ -101,6 +108,18 @@ def _safe_text_path(name: Any) -> Path:
 def _require_approval(payload: Dict[str, Any]) -> None:
     if payload.get("approved") is not True or payload.get("confirm") != APPROVE_TOKEN:
         raise ValueError("Onay reddedildi: onay kutusu ve APPROVE yazısı zorunlu.")
+
+
+def _resolve_game_root(payload: Dict[str, Any]) -> Path:
+    appid = str(payload.get("appid") or "")
+    if appid:
+        for game in installed_games_cached():
+            if game["appid"] == appid:
+                return _require_dir(game["game_root"], "Steam oyun klasörü")
+        raise ValueError("Seçilen Steam oyunu bulunamadı; listeyi yenileyin.")
+    if payload.get("game_root"):
+        return _require_dir(payload["game_root"], "oyun klasörü")
+    raise ValueError("Önce bir Steam oyunu seçin veya oyun klasörünü girin.")
 
 
 def _rollback_target(dest_dir: Any) -> Path:
@@ -442,6 +461,35 @@ def clear_job() -> Dict[str, bool]:
     except BusyError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     return {"ok": True}
+
+
+@app.get("/api/detect/steam/games")
+def detect_steam_games(refresh: int = 0) -> Dict[str, Any]:
+    if refresh:
+        clear_games_cache()
+    root = steam_root()
+    return {
+        "steam_root": str(root) if root else None,
+        "games": installed_games_cached(),
+    }
+
+
+@app.post("/api/detect/steam/paks")
+def detect_steam_paks(payload: Dict[str, Any]) -> Dict[str, Any]:
+    try:
+        root = _resolve_game_root(payload)
+        return {"candidates": find_pak_candidates(root)}
+    except (ValueError, OSError) as exc:
+        raise HTTPException(status_code=400, detail=redact(str(exc))) from exc
+
+
+@app.post("/api/detect/steam/exe")
+def detect_steam_exe(payload: Dict[str, Any]) -> Dict[str, Any]:
+    try:
+        root = _resolve_game_root(payload)
+        return {"candidates": find_exe_candidates(root)}
+    except (ValueError, OSError) as exc:
+        raise HTTPException(status_code=400, detail=redact(str(exc))) from exc
 
 
 @app.post("/api/locate")

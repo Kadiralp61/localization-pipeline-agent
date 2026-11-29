@@ -32,29 +32,56 @@
       <div class="grid">
         <label>Oyun pakı
           <input id="pakPath" type="text" spellcheck="false">
+          <small class="help">Steam → Kütüphane → oyuna sağ tık → Yönet → Yerel dosyaları gözat → ...\Content\Paks</small>
         </label>
         <label>Locale
           <input id="locale" type="text" value="en" spellcheck="false">
+          <small class="help">Oyunun ana dili; çoğu oyunda <code>en</code>.</small>
         </label>
         <label>Locres adı
           <input id="locresName" type="text" value="Game.locres" spellcheck="false">
+          <small class="help">Çoğu Unreal oyununda <code>Game.locres</code>.</small>
         </label>
         <label>Referans locale (varsa)
           <input id="refLocale" type="text" value="tr" spellcheck="false">
+          <small class="help">Oyunda Türkçe dil dosyası varsa <code>tr</code>, yoksa boş bırak.</small>
         </label>
         <label>Provider
           <select id="provider">
             <option value="groq">Groq (ücretsiz, metin dışarı gider)</option>
             <option value="ollama">Ollama (tamamen yerel)</option>
           </select>
+          <small class="help">Groq için anahtar <code>.env</code> dosyasında; tarayıcıya girilmez.</small>
         </label>
         <label>Oyun Paks dizini (isteğe bağlı)
           <input id="destDir" type="text" spellcheck="false">
+          <small class="help">Pak dosyasının bulunduğu <code>Content\Paks</code> klasörü.</small>
         </label>
         <label>Oyun çalıştırılabilir dosyası (isteğe bağlı)
           <input id="exePath" type="text" spellcheck="false">
+          <small class="help"><code>Binaries\Win64</code> içindeki <code>-Win64-Shipping.exe</code>.</small>
         </label>
       </div>
+
+      <div class="card">
+        <h3>Steam'den otomatik bul</h3>
+        <p class="hint">Bu liste Backrooms'a özel değil; Steam'de kurulu tüm oyunları tarar. Adaylar gösterilir, sen <b>Kullan</b> dersin — hiçbir alan sessizce değişmez.</p>
+        <label>Steam oyunu
+          <select id="steamGame"><option value="">Oyun seç…</option></select>
+        </label>
+        <div class="actions">
+          <button type="button" id="btnSteamPaks">Pak adaylarını getir</button>
+          <button type="button" id="btnSteamPaksDir">Paks klasörünü kullan</button>
+          <button type="button" id="btnSteamExe">Exe adaylarını getir</button>
+          <button type="button" id="btnSteamRefresh">Listeyi yenile</button>
+        </div>
+        <div id="candidateBox" class="candidate-box" hidden>
+          <strong id="candidateTitle">Adaylar</strong>
+          <div id="candidateList"></div>
+        </div>
+        <p class="hint" id="steamStatus">Steam taranıyor…</p>
+      </div>
+
       <div class="actions">
         <button type="button" id="btnSaveSetup" class="primary">Ayarları kaydet ve devam et</button>
       </div>

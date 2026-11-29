@@ -159,6 +159,35 @@ th { color: var(--muted); font-weight: 600; }
 
 ul { font-size: 13px; }
 
+.help {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+.candidate-box {
+  margin-top: 12px;
+  padding: 10px;
+  border: 1px dashed var(--line);
+  border-radius: 6px;
+  background: #fbfcfd;
+}
+.candidate-box[hidden] { display: none; }
+.candidate-box strong { display: block; margin-bottom: 8px; font-size: 13px; }
+.candidate-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+}
+.candidate-row:last-child { border-bottom: 0; }
+.candidate-row code { flex: 1; }
+.candidate-row button { padding: 5px 10px; }
+
 .jobpanel {
   position: fixed;
   left: 26px;

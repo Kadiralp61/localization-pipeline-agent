@@ -18,7 +18,7 @@
     "btnApply", "btnLaunch", "btnRollback",
   ];
 
-  const state = { config: null, pollTimer: null, busy: false };
+  const state = { config: null, pollTimer: null, busy: false, steamGames: [] };
 
   function loadSetup() {
     let saved = {};
@@ -70,6 +70,106 @@
     const response = await fetch("/api/text?name=" + encodeURIComponent(name));
     if (!response.ok) throw new Error("Dosya okunamadı: " + name);
     return response.text();
+  }
+
+  function setSteamStatus(text) {
+    $("steamStatus").textContent = text;
+  }
+
+  function selectedSteamGame() {
+    const appid = $("steamGame").value;
+    return state.steamGames.find((game) => game.appid === appid) || null;
+  }
+
+  async function loadSteamGames(refresh) {
+    const url = "/api/detect/steam/games" + (refresh ? "?refresh=1" : "");
+    try {
+      const data = await api(url);
+      state.steamGames = data.games || [];
+      const select = $("steamGame");
+      select.innerHTML = "";
+      const placeholder = document.createElement("option");
+      placeholder.value = "";
+      placeholder.textContent = state.steamGames.length ? "Oyun seç…" : "Steam oyunu yok";
+      select.appendChild(placeholder);
+      state.steamGames.forEach((game) => {
+        const option = document.createElement("option");
+        option.value = game.appid;
+        option.textContent = game.name;
+        select.appendChild(option);
+      });
+      setSteamStatus(
+        data.steam_root
+          ? state.steamGames.length + " Steam oyunu bulundu: " + data.steam_root
+          : "Steam kurulumu bulunamadı; yolları elle girebilirsin."
+      );
+    } catch (err) {
+      setSteamStatus("Steam taraması başarısız: " + err.message);
+    }
+  }
+
+  function showCandidates(title, items, targetId) {
+    const box = $("candidateBox");
+    const list = $("candidateList");
+    $("candidateTitle").textContent = title;
+    list.innerHTML = "";
+    if (!items || !items.length) {
+      const empty = document.createElement("p");
+      empty.className = "hint";
+      empty.textContent = "Aday bulunamadı.";
+      list.appendChild(empty);
+    }
+    (items || []).forEach((item) => {
+      const row = document.createElement("div");
+      row.className = "candidate-row";
+      const code = document.createElement("code");
+      code.textContent = item.path + (item.size ? " · " + item.size + " B" : "");
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = "Kullan";
+      button.addEventListener("click", () => {
+        $(targetId).value = item.path;
+        saveSetup();
+        setSteamStatus("Seçildi: " + item.path);
+      });
+      row.appendChild(code);
+      row.appendChild(button);
+      list.appendChild(row);
+    });
+    box.hidden = false;
+  }
+
+  async function fetchSteamCandidates(kind) {
+    const game = selectedSteamGame();
+    if (!game) {
+      setSteamStatus("Önce bir Steam oyunu seç.");
+      return;
+    }
+    setSteamStatus("Taranıyor…");
+    try {
+      const data = await post("/api/detect/steam/" + kind, { appid: game.appid });
+      const candidates = data.candidates || [];
+      if (kind === "paks") {
+        showCandidates("Pak adayları · " + game.name, candidates, "pakPath");
+      } else {
+        showCandidates("Exe adayları · " + game.name, candidates, "exePath");
+      }
+      setSteamStatus(candidates.length + " aday bulundu.");
+    } catch (err) {
+      setSteamStatus("Hata: " + err.message);
+    }
+  }
+
+  function usePakDirectory() {
+    const pak = $("pakPath").value.trim().replace(/[\\/]+$/, "");
+    const dir = pak.replace(/[\\/][^\\/]*$/, "");
+    if (!dir || dir === pak) {
+      setSteamStatus("Önce bir pak yolu seç veya gir.");
+      return;
+    }
+    $("destDir").value = dir;
+    saveSetup();
+    setSteamStatus("Paks klasörü ayarlandı: " + dir);
   }
 
   function setStatus(text, cls) {
@@ -235,6 +335,11 @@
     });
 
     $("btnSaveSetup").addEventListener("click", () => { saveSetup(); showStep(2); });
+    $("btnSteamPaks").addEventListener("click", () => fetchSteamCandidates("paks"));
+    $("btnSteamExe").addEventListener("click", () => fetchSteamCandidates("exe"));
+    $("btnSteamPaksDir").addEventListener("click", usePakDirectory);
+    $("btnSteamRefresh").addEventListener("click", () => loadSteamGames(true));
+    $("steamGame").addEventListener("change", () => { $("candidateBox").hidden = true; });
     $("btnInspect").addEventListener("click", () => runJob("inspect"));
     $("btnTranslate").addEventListener("click", () => runJob("translate"));
     $("btnResolve").addEventListener("click", () => runJob("resolve"));
@@ -334,6 +439,7 @@
     } catch (err) {
       $("configBadge").textContent = "Yapılandırma okunamadı";
     }
+    await loadSteamGames(false);
     refreshFiles();
     refreshHistory();
   }

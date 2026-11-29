@@ -20,6 +20,26 @@ Stop-Process -Id <gösterilen-PID>
 
 Panel yalnızca yerel makinede dinler; uzak erişim yoktur.
 
+## Dosya yollarını nereden bulurum?
+
+Adım 1'deki **Steam'den otomatik bul** kartı, Steam'de kurulu **tüm oyunları** tarar; Backrooms'a özel bir sabit kod yoktur:
+
+1. `Steam oyunu` listesinden oyunu seç.
+2. `Pak adaylarını getir` → çıkan listeden ilgili `.pak` dosyasına **Kullan** de.
+3. `Paks klasörünü kullan` → pakın bulunduğu dizini doldurur.
+4. `Exe adaylarını getir` → `Binaries\Win64` içindeki `-Win64-Shipping.exe` adaylarını listeler.
+
+Hiçbir alan sen **Kullan** demeden değişmez. Tarayıcının dosya seçme penceresi güvenlik nedeniyle tam yolu JavaScript'e vermediği için bu aday listesi sunucu tarafında üretilir.
+
+Elle bulmak istersen:
+
+- **Oyun pakı:** Steam → Kütüphane → oyuna sağ tık → *Yönet* → *Yerel dosyaları gözat* → `Content\Paks` klasöründeki `.pak`.
+- **Paks dizini:** pak dosyasının içinde bulunduğu klasör.
+- **Oyun exe'si:** `Binaries\Win64\Oyun-Win64-Shipping.exe`.
+- **Referans locale:** oyunun kendi Türkçe dil dosyası varsa `tr`, yoksa alanı boş bırak.
+
+Steam dışı bir dağıtıcı kullanıyorsan yukarıdaki alanları elle girmen gerekir.
+
 ## Sihirbaz
 
 | Adım | Ne olur? |

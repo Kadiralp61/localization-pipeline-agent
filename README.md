@@ -45,6 +45,7 @@ Pilot veride bu filtre sonucu: **1273 dahil**, **775 hariç**
 | `lpa/package.py` | Tek dosyalı `_P.pak` override üreticisi ve geri okuma doğrulaması. |
 | `lpa/cli.py` | `inspect`, `translate`, `resolve`, `build`, `apply`, `launch`, `verify`. |
 | `lpa/ui/server.py` | Yerel web paneli; sabit komut şablonları, arka plan job'ı, secret maskeleme, onay kapıları. |
+| `lpa/ui/steam.py` | Salt-okunur Steam kütüphane/appmanifest taraması; oyun-agnostik pak/exe adayları. |
 
 ### `.locres` biçimi
 
@@ -135,6 +136,7 @@ komut `REDDİLDİ` mesajı verir ve **hiçbir dizin/dosya oluşturmaz**.
   + binary doğrulama. Gerçek çeviri kullanmaz, ağa çıkmaz, oyuna yazmaz.
 - `tests/test_provider_once.py`: Groq/Ollama için tek isteklik bağlantı testi; anahtar yazdırmaz.
 - `tests/test_ui.py`: yerel panelin onay kapısı, secret maskeleme, rollback sınırı ve job yürütme testleri; oyuna dokunmaz, ağa çıkmaz.
+- `tests/test_steam_detect.py`: Steam VDF/appmanifest ayrıştırma ve pak/exe aday taraması; sentetik dizinler kullanır, gerçek Steam'e dokunmaz.
 - `tests/report_conflicts.py`, `tests/analyze_shared.py`: paylaşımlı slot çakışmalarını raporlar.
 - `tests/extract_expected.py`: `verify --expected-locres` için pak'tan tek dosya çıkarır.
 
