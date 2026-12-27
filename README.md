@@ -1,10 +1,49 @@
-# Localization Pipeline Agent (LPA)
+# Oyun Türkçeleştirici
 
-Unreal Engine oyunlarının **UI string'lerini** ve **diyalog altyazılarını** Türkçeye çeviren,
-orijinal oyun dosyalarına dokunmayan bir **override mod paketi** üreten araç seti.
+Oyunu seç, **Türkçeleştir**'e bas: diyaloglar, ara sahne altyazıları ve arayüz Türkçe olur.
+Kaynak dil otomatik bulunur. İstediğin an **Orijinaline döndür** ile geri alınır.
 
-> Pilot oyun (*Escape the Backrooms*) zaten Türkçe geldiği için artık **yalnızca test fixture'ıdır**.
-> Amaç oyunu çevirmek değil, farklı Unreal oyunlarında çalışan bir pipeline kurmaktır.
+## Kullanım
+
+1. [Python](https://www.python.org/downloads/) kurulu olsun.
+2. `start-ui.bat` dosyasına çift tıkla. İlk açılışta gerekenler kendiliğinden kurulur.
+3. Açılan sayfada oyununu seç (Steam ve Epic oyunları listelenir; diğerleri için klasör seç).
+4. **Türkçeleştir**'e bas.
+
+## Hangi oyunlar?
+
+| Motor | Nasıl çalışır | Oyun dosyaları |
+| --- | --- | --- |
+| Unreal Engine 4/5 | `.locres` metinlerinden `~mods` içine ek paket üretir | Değişmez |
+| Unity | BepInEx + XUnity.AutoTranslator kurar; yazılar oyun açıkken çevrilir | Değişmez, dosya eklenir |
+| Ren'Py | Betiklerden metin çıkarır, çeviri dosyası ekler | Değişmez, dosya eklenir |
+| RPG Maker MV/MZ | `data/*.json` metinlerini çevirir | Yedeklenip değiştirilir |
+| Diğer | Klasördeki `.srt`, `.vtt`, `.ass`, `.ssa` altyazıları çevirir | Yedeklenip değiştirilir |
+
+Çalışmayan durumlar: şifreli Unreal paketleri, videoya gömülü yazılar, resim içindeki yazılar,
+seslendirme, Godot / GameMaker / Source oyunları. Hile korumalı (EAC, BattlEye...) oyunlar,
+hesap yasaklanma riski nedeniyle bilerek reddedilir. Unity IL2CPP desteği deneyseldir.
+
+Çeviri seçenekleri: Google Çeviri (varsayılan; anahtarsız ama resmî olmayan uç nokta, çok yoğun
+kullanımda geçici olarak engelleyebilir), Groq (`.env` içinde anahtar ister) ve Ollama (yerel).
+Google ve Groq seçildiğinde oyun metinleri bu servislere gönderilir.
+
+Komut satırı:
+
+```powershell
+python -m lpa.auto turkcelestir --oyun "D:\Oyunlar\Oyun"
+python -m lpa.auto geri-al      --oyun "D:\Oyunlar\Oyun"
+```
+
+Kod: `lpa/games/` (motor bağdaştırıcıları ve geri alınabilir kurulum), `lpa/mt.py` (çeviri, yer tutucu
+koruması, bellek), `lpa/auto.py` (tek komutluk akış). Test: `python tests/test_games.py`.
+
+---
+
+# Gelişmiş: Unreal için adım adım panel ve CLI
+
+`http://127.0.0.1:8765/gelismis` adresindeki 9 adımlı panel ve `lpa.cli` komutları.
+Aşağıdaki kurallar bu akış içindir.
 
 ## Kapsam
 
@@ -74,7 +113,7 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
-`pyuepak` yalnızca bu izole ortamda kurulur. Pak okunurken Oodle indirme/yükleme devre dışıdır
+`pyuepak` yalnızca bu izole ortamda kurulur. Pak okunurken Oodle DLL'i indirilmez
 ve ağ erişimi geçici olarak bloke edilir; pak okuması bitince ağ geri açılır (yerel Ollama için).
 
 Groq anahtarı alma ve Ollama kurulumunun adım adım anlatımı: `docs/SETUP_PROVIDERS.md`.
@@ -174,7 +213,7 @@ $env:LPA_FIXTURES = "C:\Users\LENOVO\AppData\Local\Temp\opencode\lpa-work\extrac
   rakamlar bu hesap için geçerli değil. 30 sn batch temposu bu nedenle var.
 - Yerel 7B model UI terimlerinde daha değişken (`Controller → Kontrolör`, `Co-op → Ko-op`);
   üretim pakı için Groq çıktısı önerilir. Ollama yedek/çevrimdışı seçenektir.
-- IoStore (`.utoc`/`.ucas`) desteği yok; şimdilik klasik `.pak` adaptörü var.
-- pyuepak'ın Oodle desteği kasıtlı olarak kapalı; Oodle sıkıştırmalı paklar desteklenmez.
+- IoStore (`.utoc`/`.ucas`) içeriği okunmaz; `.locres` dosyaları bu oyunlarda da `.pak` içinde bulunur.
+- Oodle sıkıştırması açık kaynaklı `pyooz` ile açılır; Oodle DLL'i indirilmez.
 - Diğer Unreal oyunları için yeni fixture'lar ve gerekirse oyun özelinde scope/kategori adaptörleri eklenir.
 - Uzun EULA metinleri ve küfür filtresi listeleri bilinçli olarak kapsam dışıdır.

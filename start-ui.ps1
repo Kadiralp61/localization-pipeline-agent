@@ -27,11 +27,29 @@ if (Test-LpaServer) {
 
 $py = Join-Path $PSScriptRoot ".venv\Scripts\python.exe"
 if (-not (Test-Path $py)) {
-    $py = "C:\Users\LENOVO\AppData\Local\Temp\opencode\lpa-tools\Scripts\python.exe"
+    Write-Host "Ilk kurulum yapiliyor, bir iki dakika surebilir..."
+    $created = $false
+    foreach ($candidate in @(@('py', '-3'), @('python'))) {
+        if (-not (Get-Command $candidate[0] -ErrorAction SilentlyContinue)) { continue }
+        $extra = @($candidate | Select-Object -Skip 1) + @('-m', 'venv', '.venv')
+        & $candidate[0] @extra
+        if ($LASTEXITCODE -eq 0 -and (Test-Path $py)) { $created = $true; break }
+    }
+    if (-not $created) {
+        Write-Host "Python bulunamadi. https://www.python.org/downloads/ adresinden kurup yeniden deneyin."
+        exit 1
+    }
 }
-if (-not (Test-Path $py)) {
-    Write-Error "Python ortami bulunamadi. Once: python -m venv .venv ; .venv\Scripts\python.exe -m pip install -r requirements.txt"
-    exit 1
+# Gereksinimler degistiyse kurar; ayni ise hemen gecer.
+$stamp = Join-Path $PSScriptRoot ".venv\lpa-kurulum.txt"
+$wanted = (Get-FileHash (Join-Path $PSScriptRoot "requirements.txt")).Hash
+if (-not (Test-Path $stamp) -or (Get-Content $stamp -Raw).Trim() -ne $wanted) {
+    & $py -m pip install --disable-pip-version-check -q -r (Join-Path $PSScriptRoot "requirements.txt")
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host "Gerekli parcalar indirilemedi. Internet baglantinizi kontrol edin."
+        exit 1
+    }
+    Set-Content -Path $stamp -Value $wanted -Encoding ascii
 }
 
 $arguments = @('-m', 'uvicorn', 'lpa.ui.server:app', '--host', '127.0.0.1', '--port', '8765')

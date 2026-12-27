@@ -1,4 +1,6 @@
-# Yerel Web Paneli — Hızlı Başlangıç
+# Gelişmiş Unreal Paneli
+
+> Basit kullanım için README yeterli. Bu belge `http://127.0.0.1:8765/gelismis` adresindeki paneli anlatır.
 
 Kod yazmadan, tarayıcı üzerinden 9 adımlı sihirbazla çeviri hattını çalıştırır.
 
@@ -62,7 +64,7 @@ Tüm çıktılar `work/ui` klasöründedir ve `.gitignore` tarafından dışlan�
 - Tarayıcıdan keyfi komut gönderilemez; sunucu yalnızca bilinen iş türleri için sabit argv listeleri üretir.
 - `apply`, `launch` ve `rollback` için hem kutu hem de tam `APPROVE` yazısı gerekir; kapı sunucu tarafında da doğrulanır.
 - CSP, `nosniff` ve `no-referrer` başlıkları ayarlıdır; harici CDN kullanılmaz.
-- Oodle sıkıştırmalı veya IoStore (`.utoc`/`.ucas`) paklar desteklenmez. Pak okuma ayrı süreçte yapılır.
+- Şifreli paklar desteklenmez. Pak okuma ayrı süreçte yapılır.
 
 ## Sorun giderme
 

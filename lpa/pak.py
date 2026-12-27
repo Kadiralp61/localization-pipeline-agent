@@ -3,7 +3,8 @@
 pyuepak is used as an isolated, read-only adapter. Two guards are installed
 before it is imported:
 
-  * Oodle is replaced by a stub, so no DLL is ever downloaded or loaded.
+  * Oodle is replaced by the open-source ``pyooz`` decompressor, so the
+    proprietary DLL is never downloaded or loaded.
   * Network calls are blocked only while the pak is being read, then restored
     so a local Ollama provider can still be used in the same process.
 """
@@ -22,19 +23,23 @@ class PakError(RuntimeError):
     pass
 
 
-class _NoOodle:
-    def decompress(self, *args, **kwargs):
-        raise PakError("Oodle sıkıştırması bu çalıştırmada devre dışı")
+class _OpenOodle:
+    def decompress(self, data, output_size):
+        try:
+            import ooz
+        except ImportError as exc:
+            raise PakError("Oodle sıkıştırmalı paket için 'pip install pyooz' gerekir") from exc
+        return ooz.decompress(bytes(data), output_size)
 
     def compress(self, *args, **kwargs):
-        raise PakError("Oodle sıkıştırması bu çalıştırmada devre dışı")
+        raise PakError("Oodle ile sıkıştırma desteklenmiyor")
 
 
 def _install_oodle_stub() -> None:
     if "pyuepak.oodle" in sys.modules:
         return
     stub = types.ModuleType("pyuepak.oodle")
-    stub.oodle = lambda: _NoOodle()
+    stub.oodle = lambda: _OpenOodle()
     stub.OodleError = PakError
     stub.HashMismatch = PakError
     stub.InitializationFailed = PakError
@@ -73,6 +78,15 @@ class PyUePakAdapter:
         with no_network():
             self._pak = PakFile()
             self._pak.read(pak_path)
+
+    @property
+    def mount_point(self) -> str:
+        # PakFile.mount_point is not updated by read(); the index holds the real one.
+        return getattr(self._pak._index, "mount_point", self._pak.mount_point)
+
+    @property
+    def version(self) -> int:
+        return int(self._pak.version)
 
     def list_files(self) -> List[str]:
         return list(self._pak.list_files())
