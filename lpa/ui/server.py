@@ -26,9 +26,14 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 
-from ..translate import load_dotenv
+from ..games import inspect_game
+from ..games.base import Install
+from ..mt import PROVIDERS, Translator
+from ..translate import TranslationError, load_dotenv
 from .steam import (
     clear_games_cache,
+    cover_path,
+    epic_games,
     find_exe_candidates,
     find_pak_candidates,
     installed_games_cached,
@@ -227,6 +232,18 @@ def build_commands(kind: str, payload: Dict[str, Any]) -> List[List[str]]:
         exe = _require_file(payload.get("exe"), "oyun çalıştırılabilir dosyası")
         return [_cli("launch", "--exe", str(exe), "--approve")]
 
+    if kind in ("turkcelestir", "geri-al"):
+        root = _require_dir(payload.get("path"), "Oyun klasörü")
+        cmd = [sys.executable, "-m", "lpa.auto", kind, "--oyun", str(root)]
+        if kind == "turkcelestir":
+            provider = str(payload.get("provider") or "google")
+            if provider not in PROVIDERS:
+                raise ValueError("Çeviri seçeneği geçersiz.")
+            cmd += ["--ceviri", provider]
+            if payload.get("simplify") is True:
+                cmd.append("--sade")
+        return [cmd]
+
     raise ValueError(f"bilinmeyen iş türü: {kind}")
 
 
@@ -327,6 +344,8 @@ class JobManager:
                 with self._lock:
                     job.returncode = code
                     job.proc = None
+                    if job.status == "canceled":
+                        break
                 if code != 0:
                     with self._lock:
                         job.status = "failed"
@@ -355,7 +374,22 @@ class JobManager:
             job.lines.append("[IPTAL] iş kullanıcı tarafından durduruldu")
         if proc is not None and proc.poll() is None:
             proc.terminate()
+            if job.kind == "turkcelestir":
+                self._undo_partial(job, proc)
         return True
+
+    @staticmethod
+    def _undo_partial(job: Job, proc: subprocess.Popen) -> None:
+        """Yarıda kesilen kurulumu geri alır; çeviri belleği korunur."""
+        try:
+            proc.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.wait()
+        command = job.commands[0]
+        root = Path(command[command.index("--oyun") + 1])
+        if Install.exists(root):
+            Install(root).restore()
 
     def clear(self) -> None:
         with self._lock:
@@ -368,6 +402,10 @@ class JobManager:
         return {
             "id": job.id,
             "kind": job.kind,
+            "path": (
+                job.commands[0][job.commands[0].index("--oyun") + 1]
+                if job.commands and "--oyun" in job.commands[0] else ""
+            ),
             "status": job.status,
             "returncode": job.returncode,
             "error": job.error,
@@ -392,8 +430,17 @@ app = FastAPI(title="LPA Yerel Çeviri Paneli", docs_url=None, redoc_url=None)
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
 
+ALLOWED_HOSTS = {"127.0.0.1", "localhost", "testserver"}
+
+
 @app.middleware("http")
 async def security_headers(request, call_next):  # type: ignore[no-untyped-def]
+    # Panel oyun klasörlerine yazabildiği için başka sitelerden gelen istekler reddedilir.
+    host = request.headers.get("host", "").rsplit(":", 1)[0]
+    origin = request.headers.get("origin")
+    foreign = origin is not None and origin.split("://", 1)[-1] != request.headers.get("host")
+    if host not in ALLOWED_HOSTS or foreign or request.headers.get("sec-fetch-site") == "cross-site":
+        return PlainTextResponse("Bu istek kabul edilmiyor.", status_code=403)
     response = await call_next(request)
     response.headers["Content-Security-Policy"] = (
         "default-src 'self'; script-src 'self'; style-src 'self'; "
@@ -407,6 +454,84 @@ async def security_headers(request, call_next):  # type: ignore[no-untyped-def]
 @app.get("/")
 def index() -> FileResponse:
     return FileResponse(STATIC_DIR / "index.html")
+
+
+@app.get("/gelismis")
+def advanced() -> FileResponse:
+    return FileResponse(STATIC_DIR / "gelismis.html")
+
+
+@app.get("/api/oyunlar")
+def list_games(refresh: int = 0) -> List[Dict[str, Any]]:
+    if refresh:
+        clear_games_cache()
+    return [
+        {
+            "name": game["name"],
+            "path": game["game_root"],
+            "cover": game["appid"] if game["appid"] and cover_path(game["appid"]) else "",
+            "installed": Install.exists(Path(game["game_root"])),
+        }
+        for game in [*installed_games_cached(), *epic_games()]
+    ]
+
+
+@app.get("/api/kapak/{appid}")
+def game_cover(appid: str) -> FileResponse:
+    path = cover_path(appid) if appid.isdigit() else None
+    if path is None:
+        raise HTTPException(status_code=404, detail="Kapak yok")
+    return FileResponse(path, media_type="image/jpeg")
+
+
+@app.post("/api/incele")
+def inspect_path(payload: Dict[str, Any]) -> Dict[str, Any]:
+    try:
+        return inspect_game(_require_dir(payload.get("path"), "Oyun klasörü"))
+    except (ValueError, OSError) as exc:
+        raise HTTPException(status_code=400, detail=redact(str(exc))) from exc
+
+
+_PICKER = (
+    "import tkinter as tk; from tkinter import filedialog as f; r=tk.Tk(); r.withdraw(); "
+    "r.attributes('-topmost', True); print(f.askdirectory(title='Oyunun klasörünü seç'))"
+)
+
+
+@app.post("/api/klasor-sec")
+def choose_folder() -> Dict[str, str]:
+    """Tarayıcı tam yolu veremediği için Windows'un klasör penceresini açar."""
+    try:
+        proc = subprocess.run(
+            [sys.executable, "-c", _PICKER], capture_output=True, text=True, encoding="utf-8",
+            env={**os.environ, "PYTHONIOENCODING": "utf-8"}, timeout=600,
+        )
+    except subprocess.TimeoutExpired:
+        return {"path": ""}
+    if proc.returncode != 0:
+        raise HTTPException(status_code=500, detail="Klasör penceresi açılamadı; yolu elle yapıştır.")
+    return {"path": proc.stdout.strip()}
+
+
+_live_lock = threading.Lock()
+_live: Optional[Translator] = None
+
+
+@app.get("/api/oyun-ici")
+def translate_live(text: str) -> PlainTextResponse:
+    """Unity eklentisi, Groq/Ollama seçildiğinde metinleri buradan çevirtir."""
+    global _live
+    if len(text) > 2000:
+        raise HTTPException(status_code=413, detail="Metin çok uzun")
+    try:
+        with _live_lock:
+            if _live is None:
+                provider = "groq" if os.environ.get("GROQ_API_KEY") else "ollama"
+                _live = Translator(provider, REPO_ROOT / "work" / "ceviri_bellegi.sqlite")
+            result = _live.translate([text]).get(text, text)
+    except TranslationError as exc:
+        raise HTTPException(status_code=503, detail=redact(str(exc))) from exc
+    return PlainTextResponse(result)
 
 
 @app.get("/api/config")

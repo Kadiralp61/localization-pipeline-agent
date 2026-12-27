@@ -136,8 +136,9 @@ class _Reader:
             payload = self._take(length)
             try:
                 value = payload.decode("ascii").rstrip("\x00")
-            except UnicodeDecodeError as exc:
-                raise LocresError(f"invalid ASCII FString at {start}") from exc
+            except UnicodeDecodeError:
+                # Some cookers store Latin-1 text in the single-byte form.
+                value = payload.decode("latin-1").rstrip("\x00")
         elif length < 0:
             payload = self._take(-length * 2)
             try:

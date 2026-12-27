@@ -97,7 +97,7 @@ class UiTests(unittest.TestCase):
             for line in env_path.read_text(encoding="utf-8").splitlines():
                 if line.startswith("GROQ_API_KEY="):
                     env_key = line.split("=", 1)[1].strip().strip('"').strip("'")
-        for name in ("index.html", "app.js", "style.css"):
+        for name in ("index.html", "app.js", "style.css", "gelismis.html", "gelismis.js", "gelismis.css"):
             text = (server.STATIC_DIR / name).read_text(encoding="utf-8")
             self.assertNotIn("gsk_", text)
             if env_key:

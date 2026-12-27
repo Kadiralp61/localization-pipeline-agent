@@ -7,6 +7,7 @@ işlemi yapılmaz.
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import time
@@ -200,3 +201,33 @@ def find_exe_candidates(game_root: Path, limit: int = 30) -> List[Dict[str, Any]
         row["name"].casefold(),
     ))
     return found[:limit]
+
+
+def cover_path(appid: str) -> Optional[Path]:
+    """Steam'in diskte sakladığı kapak görseli; ağdan indirme yapılmaz."""
+    root = steam_root()
+    if root is None:
+        return None
+    cache = root / "appcache" / "librarycache"
+    flat = cache / f"{appid}_library_600x900.jpg"
+    if flat.is_file():
+        return flat
+    return next((cache / appid).rglob("library_600x900.jpg"), None)
+
+
+def epic_games() -> List[Dict[str, str]]:
+    """Epic Games Launcher'ın kurulum kayıtları."""
+    folder = Path(os.environ.get("PROGRAMDATA", r"C:\ProgramData")) / "Epic/EpicGamesLauncher/Data/Manifests"
+    games = []
+    for item in sorted(folder.glob("*.item")) if folder.is_dir() else ():
+        try:
+            data = json.loads(item.read_text(encoding="utf-8-sig"))
+        except (OSError, ValueError):
+            continue
+        root = data.get("InstallLocation")
+        if root and Path(root).is_dir():
+            games.append({
+                "appid": "", "name": data.get("DisplayName") or Path(root).name,
+                "installdir": Path(root).name, "game_root": root, "library": "Epic Games",
+            })
+    return games
